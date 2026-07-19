@@ -1,0 +1,15 @@
+{
+  "name": "caidan-ordering-system",
+  "version": "1.0.0",
+  "description": "餐厅点菜系统：B端顾客点菜 + S端商家管理（Node + Express + SQLite）",
+  "main": "server.js",
+  "type": "commonjs",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.19.2",
+    "multer": "^2.2.0",
+    "sqlite3": "^5.1.7"
+  }
+}

@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
+  <title>今天吃什么 · 家庭点餐</title>
+  <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body>
+  <div class="topbar">
+    <h1>🍽 今天吃什么</h1>
+    <input class="table-input" id="tableNo" placeholder="备注（可选），如给宝宝" />
+  </div>
+
+  <div class="cat-nav" id="catNav"></div>
+  <div class="dish-grid" id="dishGrid"></div>
+
+  <!-- 购物车 -->
+  <div class="cart-bar">
+    <div class="info">
+      <span class="total" id="cartTotal">¥0</span>
+      <span class="count" id="cartCount">购物车为空</span>
+    </div>
+    <button class="btn" id="openCart">查看购物车</button>
+  </div>
+
+  <div class="cart-drawer" id="cartDrawer">
+    <div class="head">
+      <span>我的购物车</span>
+      <button class="btn ghost sm" id="clearCart">清空</button>
+    </div>
+    <div id="cartList"></div>
+    <div style="padding:14px 16px;">
+      <button class="btn" style="width:100%" id="submitOrder">提交订单</button>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <!-- 图片全屏预览（点图片打开，再点关闭） -->
+  <div class="img-preview" id="imgPreview">
+    <img id="imgPreviewImg" alt="菜品预览" />
+  </div>
+
+  <script src="/js/b.js"></script>
+</body>
+</html>

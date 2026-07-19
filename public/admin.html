@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>菜谱管理</title>
+  <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body>
+  <div class="admin-wrap">
+    <div class="admin-head">
+      <h1>🛠 菜谱管理</h1>
+      <a class="btn ghost sm" href="/" style="margin-left:auto">→ 去点菜</a>
+    </div>
+
+    <div class="tabs">
+      <button data-tab="dishes" class="active">菜品管理</button>
+      <button data-tab="cats">分类管理</button>
+      <button data-tab="orders">订单管理</button>
+    </div>
+
+    <!-- 菜品管理 -->
+    <div class="panel active" id="panel-dishes">
+      <div class="toolbar">
+        <button class="btn" id="addDish">+ 新增菜品</button>
+        <span class="muted" id="dishCount"></span>
+      </div>
+      <table class="list">
+        <thead>
+          <tr><th>图片</th><th>名称</th><th>分类</th><th>价格</th><th>操作</th></tr>
+        </thead>
+        <tbody id="dishRows"></tbody>
+      </table>
+    </div>
+
+    <!-- 分类管理 -->
+    <div class="panel" id="panel-cats">
+      <div class="toolbar">
+        <input id="newCat" placeholder="新分类名称" style="max-width:200px" />
+        <button class="btn" id="addCat">+ 添加分类</button>
+      </div>
+      <table class="list">
+        <thead><tr><th>分类</th><th>菜品数</th><th>操作</th></tr></thead>
+        <tbody id="catRows"></tbody>
+      </table>
+    </div>
+
+    <!-- 订单管理 -->
+    <div class="panel" id="panel-orders">
+      <div class="toolbar">
+        <span class="muted">订单状态：</span>
+        <select id="orderFilter" style="max-width:160px">
+          <option value="">全部</option>
+          <option value="pending">待处理</option>
+          <option value="preparing">制作中</option>
+          <option value="done">已完成</option>
+          <option value="cancelled">已取消</option>
+        </select>
+      </div>
+      <div id="orderList"></div>
+    </div>
+  </div>
+
+  <!-- 菜品编辑弹窗 -->
+  <div class="modal-mask" id="dishModal">
+    <div class="modal">
+      <div class="m-head"><span id="dishModalTitle">新增菜品</span><button class="btn ghost sm" id="closeDish">✕</button></div>
+      <div class="m-body">
+        <div class="up-preview" id="imgPreview">点击下方按钮从相册选择图片</div>
+        <input type="file" id="dishImage" accept="image/*" hidden />
+        <button class="btn ghost sm" id="pickImg">🖼 从相册选择图片</button>
+        <div class="field"><label>菜品名称 *</label><input id="dishName" placeholder="如 宫保鸡丁" /></div>
+        <div class="field"><label>描述</label><textarea id="dishDesc" rows="2" placeholder="一句话介绍"></textarea></div>
+        <div class="field"><label>价格（元）*</label><input id="dishPrice" type="number" step="0.01" min="0" placeholder="0.00" /></div>
+        <div class="field"><label>分类</label><select id="dishCat"></select></div>
+      </div>
+      <div class="m-foot">
+        <button class="btn ghost" id="cancelDish">取消</button>
+        <button class="btn" id="saveDish">保存</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script src="/js/s.js"></script>
+</body>
+</html>
