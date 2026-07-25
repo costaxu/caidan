@@ -28,9 +28,9 @@ async function loadData() {
 
 function renderCats() {
   const nav = $('#catNav');
-  let html = `<button data-cat="all" class="${activeCat === 'all' ? 'active' : ''}">全部</button>`;
+  let html = `<button data-cat="all" class="${String(activeCat) === 'all' ? 'active' : ''}">全部</button>`;
   categories.forEach((c) => {
-    html += `<button data-cat="${c.id}" class="${activeCat === c.id ? 'active' : ''}">${c.name}</button>`;
+    html += `<button data-cat="${c.id}" class="${String(activeCat) === String(c.id) ? 'active' : ''}">${c.name}</button>`;
   });
   nav.innerHTML = html;
   nav.querySelectorAll('button').forEach((b) => {
@@ -51,7 +51,9 @@ function thumbHtml(d) {
 function renderDishes() {
   const grid = $('#dishGrid');
   const list =
-    activeCat === 'all' ? dishes : dishes.filter((d) => String(d.category_id) === String(activeCat));
+    activeCat === 'all'
+      ? dishes
+      : dishes.filter((d) => (d.categories || []).some((c) => String(c.id) === String(activeCat)));
   if (!list.length) {
     grid.innerHTML = '<div class="empty">该分类下暂无菜品</div>';
     return;
@@ -63,10 +65,14 @@ function renderDishes() {
       ${thumbHtml(d)}
       <div class="dish-body">
         <div class="dish-name">${esc(d.name)}</div>
+        <div class="dish-cats">${(d.categories || []).map((c) => `<span class="tag">${esc(c.name)}</span>`).join('')}</div>
         <div class="dish-desc">${esc(d.description || '')}</div>
         <div class="dish-foot">
-          <span class="dish-price"><small>¥</small>${Number(d.price).toFixed(2)}</span>
-          <button class="btn sm" data-add="${d.id}">加入</button>
+          <div class="price-wrap">
+            <span class="dish-price"><small>¥</small>${Number(d.price).toFixed(2)}</span>
+            ${d.portion ? `<span class="portion-tag">${esc(d.portion)}</span>` : ''}
+          </div>
+          <button class="btn sm" data-add="${d.id}">吃</button>
         </div>
       </div>
     </div>`
@@ -110,7 +116,7 @@ function renderCart() {
   const ids = Object.keys(cart);
   const count = ids.reduce((s, id) => s + cart[id].qty, 0);
   const total = ids.reduce((s, id) => s + cart[id].qty * cart[id].dish.price, 0);
-  $('#cartCount').textContent = count ? `已选 ${count} 件` : '购物车为空';
+  $('#cartCount').textContent = count ? `已选 ${count} 件` : '餐桌还没点菜';
   $('#cartTotal').textContent = fmt(total);
 
   const list = $('#cartList');
@@ -143,13 +149,19 @@ function renderCart() {
 async function submitOrder() {
   const ids = Object.keys(cart);
   if (!ids.length) return toast('请先选择菜品');
+
+  const count = ids.reduce((s, id) => s + cart[id].qty, 0);
+  if (count > 6) {
+    const ok = window.confirm(`已经点了 ${count} 个菜啦，菜多了怕吃不完哦～\n确定要提交这么多吗？`);
+    if (!ok) return;
+  }
+
   const items = ids.map((id) => ({ dish_id: cart[id].dish.id, quantity: cart[id].qty }));
-  const note = $('#tableNo').value.trim();
   try {
     const r = await fetch('/api/orders', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ note, items }),
+      body: JSON.stringify({ items }),
     }).then((x) => x.json());
     if (r.error) return toast(r.error);
     toast(`已下单！合计 ${fmt(r.total)}，去厨房做菜咯～`);

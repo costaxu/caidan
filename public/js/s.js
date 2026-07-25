@@ -5,8 +5,18 @@ let dishes = [];
 let orders = [];
 let editingId = null;
 let currentEditImage = '';
+let dishKeyword = ''; // 菜品列表搜索关键字（防抖过滤用）
 
 const fmt = (n) => '¥' + (Number(n) || 0).toFixed(2);
+
+// 防抖：连续触发时只在停止 wait 毫秒后执行一次，避免输入时频繁重渲染
+function debounce(fn, wait = 300) {
+  let t;
+  return (...args) => {
+    clearTimeout(t);
+    t = setTimeout(() => fn(...args), wait);
+  };
+}
 const STATUS_TXT = { pending: '待处理', preparing: '制作中', done: '已完成', cancelled: '已取消' };
 
 function esc(s) {
@@ -39,29 +49,48 @@ async function loadCategories() {
 async function loadDishes() {
   dishes = await (await fetch('/api/dishes')).json();
   renderDishes();
-  renderCatOptions();
 }
-function renderCatOptions() {
-  const sel = $('#dishCat');
-  sel.innerHTML = '<option value="">未分类</option>' +
-    categories.map((c) => `<option value="${c.id}">${esc(c.name)}</option>`).join('');
+function renderCatChecks(selected) {
+  const box = $('#dishCats');
+  const sel = new Set((selected || []).map(Number));
+  box.innerHTML = categories.length
+    ? categories
+        .map((c) => `<label class="cat-check"><input type="checkbox" value="${c.id}" ${sel.has(c.id) ? 'checked' : ''}/><span>${esc(c.name)}</span></label>`)
+        .join('')
+    : '<span class="muted">暂无分类，请先在「分类管理」添加</span>';
 }
 function renderDishes() {
+  const kw = dishKeyword.trim().toLowerCase();
+  const list = kw
+    ? dishes.filter((d) => {
+        const catNames = (d.categories || []).map((c) => c.name.toLowerCase());
+        return (
+          (d.name || '').toLowerCase().includes(kw) ||
+          (d.description || '').toLowerCase().includes(kw) ||
+          (d.portion || '').toLowerCase().includes(kw) ||
+          catNames.some((n) => n.includes(kw))
+        );
+      })
+    : dishes;
   const tb = $('#dishRows');
-  $('#dishCount').textContent = `共 ${dishes.length} 道菜品`;
-  if (!dishes.length) {
-    tb.innerHTML = '<tr><td colspan="5" class="muted" style="text-align:center;padding:30px">还没有菜品，点「新增菜品」添加</td></tr>';
+  $('#dishCount').textContent = kw ? `匹配 ${list.length} / ${dishes.length} 道` : `共 ${dishes.length} 道菜品`;
+  if (!list.length) {
+    tb.innerHTML = `<tr><td colspan="6" class="muted" style="text-align:center;padding:30px">${kw ? '没有匹配的菜品' : '还没有菜品，点「新增菜品」添加'}</td></tr>`;
     return;
   }
-  tb.innerHTML = dishes
+  tb.innerHTML = list
     .map((d) => {
-      const cat = categories.find((c) => c.id === d.category_id);
+      const cats = d.categories || [];
+      const catCell = cats.length
+        ? cats.map((c) => `<span class="tag">${esc(c.name)}</span>`).join('')
+        : '<span class="muted">未分类</span>';
       const thumb = d.image ? `<img class="thumb" src="${d.image}" />` : `<div class="thumb"></div>`;
       return `<tr>
         <td>${thumb}</td>
         <td>${esc(d.name)}</td>
-        <td>${cat ? esc(cat.name) : '<span class="muted">未分类</span>'}</td>
+        <td>${catCell}</td>
         <td class="price">${fmt(d.price)}</td>
+        <td>${d.portion ? `<span class="portion-tag">${esc(d.portion)}</span>` : '<span class="muted">—</span>'}</td>
         <td><div class="row-actions">
           <button class="btn ghost sm" data-edit="${d.id}">编辑</button>
           <button class="btn danger sm" data-del="${d.id}">删除</button>
@@ -84,14 +113,16 @@ function openDishModal(id) {
     $('#dishName').value = d.name;
     $('#dishDesc').value = d.description || '';
     $('#dishPrice').value = d.price;
-    $('#dishCat').value = d.category_id || '';
+    $('#dishPortion').value = d.portion || '';
+    renderCatChecks(d.categories ? d.categories.map((c) => c.id) : []);
     currentEditImage = d.image || '';
     img.style.backgroundImage = d.image ? `url('${d.image}')` : 'none';
     img.textContent = d.image ? '' : '点击上方按钮选择图片';
   } else {
     $('#dishModalTitle').textContent = '新增菜品';
     $('#dishName').value = ''; $('#dishDesc').value = ''; $('#dishPrice').value = '';
-    $('#dishCat').value = '';
+    $('#dishPortion').value = '';
+    renderCatChecks([]);
     currentEditImage = '';
     img.style.backgroundImage = 'none';
     img.textContent = '点击上方按钮选择图片';
@@ -102,6 +133,10 @@ function openDishModal(id) {
 function closeDishModal() { $('#dishModal').classList.remove('open'); }
 
 $('#addDish').onclick = () => openDishModal(null);
+$('#dishSearch').addEventListener('input', debounce((e) => {
+  dishKeyword = e.target.value;
+  renderDishes();
+}, 300));
 $('#closeDish').onclick = closeDishModal;
 $('#cancelDish').onclick = closeDishModal;
 $('#pickImg').onclick = () => $('#dishImage').click();
@@ -127,7 +162,8 @@ $('#saveDish').onclick = async () => {
   fd.append('name', name);
   fd.append('description', $('#dishDesc').value);
   fd.append('price', price);
-  fd.append('category_id', $('#dishCat').value);
+  fd.append('portion', $('#dishPortion').value.trim());
+  document.querySelectorAll('#dishCats input:checked').forEach((cb) => fd.append('category_ids', cb.value));
   const file = $('#dishImage').files[0];
   if (file) fd.append('image', file);
   else if (editingId) fd.append('image', currentEditImage || '');
@@ -183,7 +219,6 @@ $('#addCat').onclick = async () => {
   toast('已添加');
   await loadCats();
   await loadCategories();
-  renderCatOptions();
 };
 async function delCat(id) {
   if (!confirm('删除分类？该分类下的菜品将变为「未分类」。')) return;

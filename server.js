@@ -37,11 +37,27 @@ const upload = multer({
 const toIntOrNull = (v) =>
   v === undefined || v === null || v === '' ? null : parseInt(v, 10);
 
+// 把各类形式的 category_ids 解析为数字数组（支持数组 / 逗号串）
+function parseCatIds(v) {
+  if (v === undefined || v === null) return [];
+  const arr = Array.isArray(v) ? v : String(v).split(',');
+  return arr.map((x) => parseInt(x, 10)).filter((n) => !isNaN(n));
+}
+// 同步一道菜的分类关联（先删后插，支持多分类）
+function syncDishCategories(dishId, catIds) {
+  return (async () => {
+    await run('DELETE FROM dish_categories WHERE dish_id=?', [dishId]);
+    for (const cid of catIds) {
+      await run('INSERT OR IGNORE INTO dish_categories (dish_id, category_id) VALUES (?, ?)', [dishId, cid]);
+    }
+  })();
+}
+
 // ============ 分类 API ============
 app.get('/api/categories', async (req, res) => {
   try {
     const rows = await all(
-      'SELECT c.*, (SELECT COUNT(*) FROM dishes d WHERE d.category_id=c.id) AS dish_count FROM categories c ORDER BY c.sort_order, c.id'
+      'SELECT c.*, (SELECT COUNT(*) FROM dish_categories dc WHERE dc.category_id=c.id) AS dish_count FROM categories c ORDER BY c.sort_order, c.id'
     );
     res.json(rows);
   } catch (e) {
@@ -62,6 +78,7 @@ app.post('/api/categories', async (req, res) => {
 
 app.delete('/api/categories/:id', async (req, res) => {
   try {
+    await run('DELETE FROM dish_categories WHERE category_id=?', [req.params.id]);
     await run('UPDATE dishes SET category_id=NULL WHERE category_id=?', [
       req.params.id,
     ]);
@@ -76,12 +93,22 @@ app.delete('/api/categories/:id', async (req, res) => {
 // 列表：B端只取在售(?available=1)，S端取全部
 app.get('/api/dishes', async (req, res) => {
   try {
-    let sql = `SELECT d.*, c.name AS category_name
-               FROM dishes d LEFT JOIN categories c ON d.category_id=c.id`;
+    let sql = 'SELECT d.* FROM dishes d';
     const params = [];
     if (req.query.available === '1') sql += ' WHERE d.available=1';
     sql += ' ORDER BY d.id DESC';
     const rows = await all(sql, params);
+    // 拼接每道菜的分类列表（支持多分类）
+    const dc = await all(
+      'SELECT dc.dish_id AS dish_id, c.id AS id, c.name AS name FROM dish_categories dc JOIN categories c ON c.id=dc.category_id'
+    );
+    const byDish = {};
+    dc.forEach((c) => {
+      (byDish[c.dish_id] = byDish[c.dish_id] || []).push({ id: c.id, name: c.name });
+    });
+    rows.forEach((d) => {
+      d.categories = byDish[d.id] || [];
+    });
     res.json(rows);
   } catch (e) {
     res.status(500).json({ error: e.message });
@@ -94,14 +121,16 @@ app.post('/api/dishes', upload.single('image'), async (req, res) => {
     const name = (req.body.name || '').trim();
     if (!name) return res.status(400).json({ error: '菜品名不能为空' });
     const price = parseFloat(req.body.price) || 0;
-    const category_id = toIntOrNull(req.body.category_id);
+    const catIds = parseCatIds(req.body.category_ids);
     const image = req.file ? '/uploads/' + req.file.filename : req.body.image || null;
-    const available = req.body.available === '0' || req.body.available === 0 ? 0 : 1;
+    const portion = (req.body.portion || '').trim();
     const r = await run(
-      'INSERT INTO dishes (name, description, price, category_id, image, available) VALUES (?,?,?,?,?,?)',
-      [name, req.body.description || '', price, category_id, image, available]
+      'INSERT INTO dishes (name, description, price, category_id, image, available, portion) VALUES (?,?,?,?,?,1,?)',
+      [name, req.body.description || '', price, catIds[0] || null, image, portion]
     );
-    const dish = await get('SELECT * FROM dishes WHERE id=?', [r.lastID]);
+    const dishId = r.lastID;
+    await syncDishCategories(dishId, catIds);
+    const dish = await get('SELECT * FROM dishes WHERE id=?', [dishId]);
     res.json({ ok: true, dish });
   } catch (e) {
     res.status(400).json({ error: e.message });
@@ -120,10 +149,6 @@ app.put('/api/dishes/:id', upload.single('image'), async (req, res) => {
       req.body.description !== undefined ? req.body.description : existing.description;
     const price =
       req.body.price !== undefined ? parseFloat(req.body.price) || 0 : existing.price;
-    const category_id =
-      req.body.category_id !== undefined
-        ? toIntOrNull(req.body.category_id)
-        : existing.category_id;
     let image = existing.image;
     if (req.file) {
       // 删旧图，存新图
@@ -134,16 +159,20 @@ app.put('/api/dishes/:id', upload.single('image'), async (req, res) => {
     } else if (req.body.image === '' || req.body.image === null) {
       image = null;
     }
-    const available =
-      req.body.available !== undefined
-        ? req.body.available === '0' || req.body.available === 0
-          ? 0
-          : 1
-        : existing.available;
+    const portion =
+      req.body.portion !== undefined ? (req.body.portion || '').trim() : existing.portion;
+
+    // 分类：前端传了 category_ids 则整体替换为多选，否则保留原有
+    let mainCat = existing.category_id;
+    if (req.body.category_ids !== undefined) {
+      const catIds = parseCatIds(req.body.category_ids);
+      await syncDishCategories(parseInt(id, 10), catIds);
+      mainCat = catIds[0] || null;
+    }
 
     await run(
-      'UPDATE dishes SET name=?, description=?, price=?, category_id=?, image=?, available=? WHERE id=?',
-      [name, description, price, category_id, image, available, id]
+      'UPDATE dishes SET name=?, description=?, price=?, category_id=?, image=?, portion=? WHERE id=?',
+      [name, description, price, mainCat, image, portion, id]
     );
     const dish = await get('SELECT * FROM dishes WHERE id=?', [id]);
     res.json({ ok: true, dish });

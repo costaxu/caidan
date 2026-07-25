@@ -45,7 +45,6 @@ input:focus, textarea:focus, select:focus { border-color: var(--accent); }
   display: flex; align-items: center; gap: 12px; box-shadow: var(--shadow);
 }
 .topbar h1 { font-size: 19px; }
-.topbar .table-input { width: 120px; margin-left: auto; }
 .cat-nav {
   display: flex; gap: 8px; overflow-x: auto; padding: 12px 16px;
   position: sticky; top: 57px; background: var(--bg); z-index: 10;
@@ -53,8 +52,12 @@ input:focus, textarea:focus, select:focus { border-color: var(--accent); }
 .cat-nav button {
   white-space: nowrap; padding: 7px 14px; border-radius: 20px;
   background: #fff; border: 1px solid var(--line); font-size: 14px; color: var(--muted);
+  transition: background .15s, color .15s, transform .1s;
 }
-.cat-nav button.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+.cat-nav button.active {
+  background: var(--accent); color: #fff; border-color: var(--accent);
+  font-weight: 600; transform: scale(1.04); box-shadow: 0 2px 8px rgba(232,84,63,.35);
+}
 .dish-grid {
   display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
   gap: 14px; padding: 4px 16px 120px;
@@ -64,15 +67,20 @@ input:focus, textarea:focus, select:focus { border-color: var(--accent); }
   display: flex; flex-direction: column;
 }
 .dish-thumb {
-  height: 150px; background: #f0ece8 center/cover no-repeat;
+  aspect-ratio: 1 / 1; background: #f0ece8 center/cover no-repeat;
   display: flex; align-items: center; justify-content: center; font-size: 40px; color: #cbb;
 }
 .dish-body { padding: 12px 14px; flex: 1; display: flex; flex-direction: column; gap: 6px; }
 .dish-name { font-weight: 700; font-size: 16px; }
 .dish-desc { font-size: 13px; color: var(--muted); flex: 1; }
 .dish-foot { display: flex; align-items: center; justify-content: space-between; margin-top: 4px; }
+.price-wrap { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
 .dish-price { color: var(--accent); font-weight: 700; font-size: 17px; }
 .dish-price small { font-size: 12px; font-weight: 400; }
+.portion-tag {
+  font-size: 12px; color: var(--muted); background: #f3f1ef;
+  border: 1px solid var(--line); border-radius: 10px; padding: 1px 8px;
+}
 .dish-off { opacity: .5; }
 
 /* 购物车 */
@@ -112,6 +120,8 @@ input:focus, textarea:focus, select:focus { border-color: var(--accent); }
 .panel { display: none; }
 .panel.active { display: block; }
 .toolbar { display: flex; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; align-items: center; }
+.toolbar .search-input { margin-left: auto; max-width: 220px; flex: 1; min-width: 140px;
+  padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; font-size: 14px; background: #fff; }
 .toolbar .spacer { flex: 1; }
 
 table.list { width: 100%; border-collapse: collapse; background: #fff; border-radius: 10px;
@@ -139,8 +149,8 @@ table.list .thumb { width: 48px; height: 48px; border-radius: 8px; object-fit: c
 .modal .m-body { padding: 16px; display: flex; flex-direction: column; gap: 12px; }
 .modal .m-foot { padding: 14px 16px; display: flex; gap: 10px; justify-content: flex-end; border-top: 1px solid var(--line); }
 .field label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 5px; }
-.up-preview { width: 100%; height: 150px; border-radius: 10px; background: #f0ece8 center/cover no-repeat;
-  display: flex; align-items: center; justify-content: center; color: #bba; font-size: 13px; margin-bottom: 8px; }
+.up-preview { width: 100%; max-width: 260px; aspect-ratio: 1 / 1; margin: 0 auto 8px; border-radius: 10px; background: #f0ece8 center/cover no-repeat;
+  display: flex; align-items: center; justify-content: center; color: #bba; font-size: 13px; }
 .checkbox { display: flex; align-items: center; gap: 8px; }
 .checkbox input { width: auto; }
 .order-card { background: #fff; border-radius: 10px; box-shadow: var(--shadow); padding: 14px; margin-bottom: 12px; }
@@ -202,10 +212,9 @@ table.list .thumb { width: 48px; height: 48px; border-radius: 8px; object-fit: c
 /* iPhone 13 Pro 竖屏（390×844）点菜端：两列卡片更饱满 */
 @media (max-width: 430px) {
   .dish-grid { grid-template-columns: repeat(2, 1fr); gap: 10px; }
-  .dish-thumb { height: 120px; }
+  .dish-thumb { aspect-ratio: 1 / 1; }
   .dish-name { font-size: 15px; }
   .topbar h1 { font-size: 17px; }
-  .topbar .table-input { width: 130px; }
 }
 
 /* 华为 Pura X 管理端：宽屏内屏（≥700px 窄于桌面）双列表单弹窗更舒展 */
@@ -250,3 +259,17 @@ table.list .thumb { width: 48px; height: 48px; border-radius: 8px; object-fit: c
 }
 /* 有图的缩略图可点击提示 */
 .img-zoomable { cursor: zoom-in; }
+
+/* 分类标签（管理端分类列 / 点菜端菜品卡片共用） */
+.tag { display: inline-block; padding: 2px 8px; margin: 1px 3px 1px 0; border-radius: 999px;
+  background: #fbeede; color: var(--accent); font-size: 12px; line-height: 1.6; }
+
+/* 编辑弹窗：分类多选 */
+.cat-checks { display: flex; flex-wrap: wrap; gap: 8px; }
+.cat-check { display: inline-flex; align-items: center; gap: 5px; padding: 5px 10px;
+  border: 1px solid var(--line); border-radius: 999px; font-size: 14px; cursor: pointer; user-select: none; }
+.cat-check input { width: auto; accent-color: var(--accent); }
+.cat-check:has(input:checked) { background: #fbeede; border-color: var(--accent); font-weight: 600; }
+
+/* 点菜端卡片上的分类小标签 */
+.dish-cats { display: flex; flex-wrap: wrap; gap: 4px; margin: 2px 0; }
