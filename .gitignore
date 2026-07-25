@@ -2,8 +2,8 @@
 node_modules/
 
 # 运行时数据（用文档里的备份流程单独备份，不进版本库）
-data.db
-uploads/
+#data.db
+#uploads/
 
 # 日志
 server.log
